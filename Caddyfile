@@ -1,0 +1,9 @@
+# /api goes to the API, everything else to the web app.
+{$SITE_ADDRESS} {
+	handle_path /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy web:80
+	}
+}

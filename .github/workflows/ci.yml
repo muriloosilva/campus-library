@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install poetry && poetry install --no-interaction
+      - run: poetry run ruff check .
+      - run: poetry run ruff format --check .
+      - run: poetry run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+  # The unit tests use SQLite. This job proves the real setup: migrations on
+  # PostgreSQL, and the API and the web app behind the proxy.
+  system:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp .env.example .env
+      - run: docker compose up --build --wait --wait-timeout 180
+      - name: Register, add a book, lend it and return it
+        run: |
+          set -euo pipefail
+          api=http://localhost/api
+          curl -fsS http://localhost/ | grep "Campus Library"
+          curl -fsS $api/users --json '{"name":"Ana","email":"ana@example.com","password":"secret-123"}'
+          token=$(curl -fsS $api/users/login -d "username=ana@example.com" -d "password=secret-123" | jq -r .access_token)
+          auth="Authorization: Bearer $token"
+          curl -fsS -H "$auth" $api/books --json '{"title":"Emma","year":1815}'
+          curl -fsS -H "$auth" $api/loans --json '{"book_id":1,"borrower_id":10,"borrower_type":"student"}'
+          curl -fsS -H "$auth" $api/loans/1/return -X POST | jq -e '.fine == "0.00"'
+          curl -fsS -H "$auth" $api/books | jq -e '.[0].available'
+      - if: failure()
+        run: docker compose logs

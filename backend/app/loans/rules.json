@@ -1,0 +1,12 @@
+{
+  "student": {"days": 14, "books": 3},
+  "teacher": {
+    "days": 30,
+    "books": 5,
+    "break_days": 60,
+    "break_start": "12-18",
+    "break_end": "02-01"
+  },
+  "staff": {"days": 21, "books": 4},
+  "visitor": {"days": 7, "books": 1}
+}
