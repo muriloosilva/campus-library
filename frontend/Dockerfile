@@ -1,5 +1,5 @@
 # Build the web app with Flutter; ship only the static files on Nginx.
-FROM ghcr.io/cirruslabs/flutter:stable AS build
+FROM ghcr.io/cirruslabs/flutter:3.32.8 AS build
 WORKDIR /app
 COPY . .
 # API address, set at build time.
